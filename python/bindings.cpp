@@ -35,5 +35,9 @@ NB_MODULE(Scribe, m) {
         "   tokens (list[int]): List of tokens to decode.\n"
         "Returns:\n"
         "   str"
+    ).def("getVocabSize", &Scribe::BytePairEncoder::getVocabSize,
+        "Returns the vocabulary size.\n\n"
+        "Returns:\n"
+        "   int"
     );
 }
