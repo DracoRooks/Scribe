@@ -125,20 +125,17 @@ Scribe::BytePairEncoder::BytePairEncoder() {
     }
 }
 
-void Scribe::BytePairEncoder::train(const std::string& filename, int cycles, bool normalizedRanking, bool verbose) {
+void Scribe::BytePairEncoder::train(const std::vector<std::string>& filenames, int cycles, bool normalizedRanking, bool verbose) {
     WordExtracter extracter;
-
-    std::unordered_map<std::string, Count> strWordCounts = extracter.wordify(filename);
-    // TODO: make it so that `strWordCounts` is destroyed after its use
-
     WordCounts wordCounts;
-    wordCounts.reserve(strWordCounts.size());
 
-    for (const auto& [word, count] : strWordCounts) {
-        if (word.empty()) continue;
+    for (const auto& filename : filenames) {
+        for (const auto& [word, count] : extracter.wordify(filename)) {
+            if (word.empty()) continue;
 
-        const std::vector<Token> initialTokens = getCodePoints(word);
-        wordCounts.emplace_back(std::move(initialTokens), count);
+            const std::vector<Token> initialTokens = getCodePoints(word);
+            wordCounts.emplace_back(std::move(initialTokens), count);
+        }
     }
 
     Pair pairToMerge;

@@ -23,8 +23,10 @@ namespace Scribe {
         BytePairEncoder();
         ~BytePairEncoder() = default;
 
-        void train(const std::string& filename, int cycles, bool normalizedRanking, bool verbose);
+        void train(const std::vector<std::string>& filenames, int cycles, bool normalizedRanking, bool verbose);
         std::vector<Token> encode(const std::string& data);
         std::string decode(const std::vector<Token>& tokens);
+
+        int getVocabSize() { return vocab.size(); }
     };
 }
