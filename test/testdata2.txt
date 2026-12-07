@@ -1,0 +1,25 @@
+You may write your own text here for testing.
+
+🫡🫡🫡
+
+Sample Data: Wikipedia page on LLM, Data Pre-processing section:
+
+As machine learning algorithms process numbers rather than text, the text must be converted to numbers. In the first step, a vocabulary is decided upon, then integer indices are arbitrarily but uniquely assigned to each vocabulary entry, and finally, an embedding is associated with the integer index. Algorithms include byte-pair encoding (BPE) and WordPiece. There are also special tokens serving as control characters, such as [MASK] for masked-out token (as used in BERT), and [UNK] ("unknown") for characters not appearing in the vocabulary. Also, some special symbols are used to denote special text formatting. For example, "Ġ" denotes a preceding whitespace in RoBERTa and GPT and "##" denotes continuation of a preceding word in BERT.[27]
+
+For example, the BPE tokenizer used by the legacy version of GPT-3 would split
+
+tokenizer: texts -> series of numerical "tokens"
+as[citation needed ]
+
+token	izer	:	 texts	 ->	series	 of	 numerical	 "	t	ok	ens	"
+Tokenization also compresses the datasets.[citation needed ] Because LLMs generally require[citation needed ] input to be an array that is not jagged, the shorter texts must be "padded" until they match the length of the longest one.
+
+Byte-pair encoding
+Main article: Byte-pair encoding
+As an example, consider a tokenizer based on byte-pair encoding. In the first step, all unique characters (including blanks and punctuation marks) are treated as an initial set of n-grams (i.e. initial set of uni-grams). Successively the most frequent pair of adjacent characters is merged into a bi-gram and all instances of the pair are replaced by it. All occurrences of adjacent pairs of (previously merged) n-grams that most frequently occur together are then again merged into even lengthier n-gram, until a vocabulary of prescribed size is obtained. After a tokenizer is trained, any text can be tokenized by it, as long as it does not contain characters not appearing in the initial-set of uni-grams.[28]
+
+Dataset cleaning
+Main article: Data cleansing
+In the context of training LLMs, datasets are typically cleaned by removing low-quality, duplicated, or toxic data.[29] Cleaned datasets can increase training efficiency and lead to improved downstream performance.[30] A trained LLM can be used to clean datasets for training a further LLM.[31]
+
+With the increasing proportion of LLM-generated content on the web, data cleaning in the future may include filtering out such content. LLM-generated content can pose a problem if the content is similar to human text (making filtering difficult) but of lower quality (degrading performance of models trained on it).[1]

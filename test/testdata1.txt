@@ -1,0 +1,11 @@
+You may write your own text here for testing.
+
+🫡🫡🫡
+
+Sample Data: Wikipedia page on LLM, first paragraph:
+
+A large language model (LLM) is a machine learning model (typically a neural network) trained on a vast amount of text for natural language processing tasks, especially language generation. LLMs can typically generate, summarize, translate, and analyze text in many contexts.[1] They are the basis for many modern chatbots, such as ChatGPT, Claude, Muse, Vibe, Gemini, Grok, Qwen and DeepSeek.
+
+LLMs are typically based on the transformer neural network architecture.[2] Generative pre-trained transformers (GPTs) are a type of LLM that is pre-trained to predict the next word.[3] GPTs are then often fine-tuned to follow instructions and to behave as assistants.[4]
+
+Biased or inaccurate training data can make an LLM's output less reliable. A software harness can provide LLMs with memory and access to tools such as web search. Benchmark evaluations for LLMs attempt to measure model reasoning, factual accuracy, alignment, and safety.
