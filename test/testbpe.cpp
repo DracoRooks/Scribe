@@ -10,8 +10,7 @@ int main(int argc, char** argv) {
     std::vector<std::string> args(argc);
     std::vector<std::string> files;
     int cycles = 10;
-    bool verbosity = true;
-    bool ranked = false;
+    bool verbosity = false;
 
     for (int i = 0; i < argc; i++) {
         args[i] = argv[i];
@@ -30,7 +29,6 @@ int main(int argc, char** argv) {
             }
             files.emplace_back(args[i].substr(last, next - last));
         } else if (args[i] == "--cycles" && i < argc - 1) cycles = std::stoi(args[++i]);
-        else if (args[i] == "--ranked") ranked = true;
         else std::cout << "Invalid argument at '" << args[i] << ".'" << std::endl;
     }
     if (files.empty()) {
@@ -43,10 +41,9 @@ int main(int argc, char** argv) {
     std::cout << "\nTokenizer Parameters:";
     std::cout << "\nCycles: " << cycles;
     std::cout << "\nVerbose: " << (verbosity ? "True" : "False");
-    std::cout << "\nRanked: " << (ranked ? "True" : "False") << std::endl;
 
     Scribe::BytePairEncoder BPE;
-    BPE.train(files, cycles, ranked, verbosity);
+    BPE.train(files, cycles, verbosity);
 
     std::cout << "\nTrained BPE Vocab size: " << BPE.getVocabSize() << std::endl;
 

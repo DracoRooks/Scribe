@@ -4,17 +4,26 @@
 #include <unordered_map>
 #include <vector>
 #include <iostream>
-#include <cstdint>
+#include <unordered_set>
 #include <fmt/format.h>
 
 #include "../include/typedefs.hpp"
 #include "../include/word_extracter.hpp"
 
-std::vector<Scribe::Token> Scribe::BytePairEncoder::getCodePoints(const std::string& str) {
+Scribe::BytePairEncoder::BytePairEncoder() {
+    for (int i = 0; i < 256; i++) {
+        const char ch = static_cast<char>(i);
+
+        vocab[i] = { ch };
+        utf8Lookup[ch] = i;
+    }
+}
+
+Scribe::TokenSequence Scribe::BytePairEncoder::getCodePoints(const std::string& str) {
     int len = str.length();
     int i;
 
-    std::vector<Token> codepoints(len);
+    TokenSequence codepoints(len);
 
     for (i = 0; i < len; i++) {
         codepoints[i] = utf8Lookup[str[i]];
@@ -23,86 +32,70 @@ std::vector<Scribe::Token> Scribe::BytePairEncoder::getCodePoints(const std::str
     return codepoints;
 }
 
-Scribe::Pair Scribe::BytePairEncoder::getMostFrequentPair(const WordCounts& wordCounts) {
+Scribe::PairToWordsHeap Scribe::BytePairEncoder::initPairFrequencyHeap(
+    const WordCounts& wordCounts,
+    std::unordered_map<Pair, int, PairHash>& pairVersions
+) {
+    PairToWordsHeap pairHeap;
     PairCounts pairCounts;
-    Count maxCount = 0;
-    Pair mostFrequentPair = { -1, -1 };
+    std::unordered_map<Pair, WordIdx, PairHash> wordsToUpdate;
 
-    for (const auto& [word, count] : wordCounts) {
+    int i = 0;
+    for (i = 0; i < wordCounts.size(); i++) {
+        const TokenSequence& word = wordCounts[i].first;
+        const Count& count = wordCounts[i].second;
+
         int len = word.size();
         if (len < 2) continue;
 
-        int i = 0, j = 1;
+        int j = 1;
         while (j < len) {
-            Pair pair = { word[i], word[j] };
+            Pair pair = { word[j - 1], word[j] };
             pairCounts[pair] += count;
+            wordsToUpdate[pair].emplace(i);
 
-            if (pairCounts[pair] > maxCount) {
-                maxCount = pairCounts[pair];
-                mostFrequentPair = pair;
-            }
-
-            i++; j++;
+            j++;
         }
     }
 
-    return mostFrequentPair;
+    pairVersions.reserve(pairCounts.size());
+    for (const auto& [pair, count] : pairCounts) {
+        pairHeap.emplace(PairToWords(pair, count, wordsToUpdate[pair], 1));
+        pairVersions[pair] = 1;
+    }
+
+    return pairHeap;
 }
 
-Scribe::Pair Scribe::BytePairEncoder::getBestRankedPair(const WordCounts& wordCounts) {
-    PairCounts pairCounts;
-    std::unordered_map<Token, Count> tokenCounts;
-    double maxScore = 0;
-    Pair bestPair = { -1, -1 };
+void Scribe::BytePairEncoder::doMerge(
+    WordCounts& wordCounts,
+    const PairToWords& pairToWords,
+    std::unordered_map<Pair, std::pair<Count, WordIdx>, PairHash>& newEnteries,
+    const int newToken
+) {
+    const Pair& pairToMerge = pairToWords.pair;
+    const WordIdx& wordIdx = pairToWords.wordIdx;
 
-    for (const auto& [word, count] : wordCounts) {
+    for (const auto idx : wordIdx) {
+        TokenSequence& word = wordCounts[idx].first;
         int len = word.size();
-        if (len < 2) continue;
-
-        int i = 0, j = 1;
-        tokenCounts[word[0]] += count;
-        while (j < len) {
-            Pair pair = { word[i], word[j] };
-            pairCounts[pair] += count;
-            tokenCounts[word[j]] += count;
-
-            i++; j++;
-        }
-    }
-
-    for (const auto& [word, count] : wordCounts) {
-        int len = word.size();
-        if (len < 2) continue;
-
-        int i = 0, j = 1;
-        while (j < len) {
-            Pair pair = { word[i], word[j] };
-
-            double score = (double)pairCounts[pair] / tokenCounts[word[i]];
-            score /= tokenCounts[word[j]];
-            if (score > maxScore) {
-                maxScore = score;
-                bestPair = pair;
-            }
-
-            i++; j++;
-        }
-    }
-
-    return bestPair;
-}
-
-void Scribe::BytePairEncoder::doMerge(WordCounts& wordCounts, const Pair& pairToMerge, const int newToken) {
-    for (auto& [word, _] : wordCounts) {
-        int len = word.size();
-        int read_idx = 0;
-        int write_idx = 0;
+        int read_idx = 0, write_idx = 0;
 
         while (read_idx < len) {
             if (read_idx + 1 < len && word[read_idx] == pairToMerge.first && word[read_idx + 1] == pairToMerge.second) {
                 word[read_idx] = newToken;
-                word[write_idx++] = std::move(word[read_idx]);
+                word[write_idx] = std::move(word[read_idx]);
 
+                if (write_idx - 1 >= 0) {
+                    newEnteries[{ word[write_idx - 1], newToken }].first += wordCounts[idx].second;
+                    newEnteries[{ word[write_idx - 1], newToken }].second.emplace(idx);
+                }
+                if (read_idx + 2 < len) {
+                    newEnteries[{ newToken, word[read_idx + 2] }].first += wordCounts[idx].second;
+                    newEnteries[{ newToken, word[read_idx + 2] }].second.emplace(idx);
+                }
+
+                write_idx++;
                 read_idx += 2;
             } else {
                 if (write_idx != read_idx) {
@@ -116,16 +109,11 @@ void Scribe::BytePairEncoder::doMerge(WordCounts& wordCounts, const Pair& pairTo
     }
 }
 
-Scribe::BytePairEncoder::BytePairEncoder() {
-    for (int i = 0; i < 256; i++) {
-        const char ch = static_cast<char>(i);
-
-        vocab[i] = { ch };
-        utf8Lookup[ch] = i;
-    }
-}
-
-void Scribe::BytePairEncoder::train(const std::vector<std::string>& filenames, int cycles, bool normalizedRanking, bool verbose) {
+void Scribe::BytePairEncoder::train(
+    const std::vector<std::string>& filenames,
+    int cycles,
+    bool verbose
+) {
     WordExtracter extracter;
     WordCounts wordCounts;
 
@@ -133,50 +121,83 @@ void Scribe::BytePairEncoder::train(const std::vector<std::string>& filenames, i
         for (const auto& [word, count] : extracter.wordify(filename)) {
             if (word.empty()) continue;
 
-            const std::vector<Token> initialTokens = getCodePoints(word);
+            const TokenSequence initialTokens = getCodePoints(word);
             wordCounts.emplace_back(std::move(initialTokens), count);
         }
     }
 
-    Pair pairToMerge;
-    for (int i = 0; i < cycles; i++) {
-        if (!normalizedRanking) pairToMerge = getMostFrequentPair(wordCounts);
-        else pairToMerge = getBestRankedPair(wordCounts);
+    PairToWordsHeap pairHeap;
+    std::unordered_map<Pair, int, PairHash> pairVersions;
+    pairHeap = initPairFrequencyHeap(wordCounts, pairVersions);
 
-        if (pairToMerge == Pair(-1, -1)) {
+    std::unordered_map<Pair, std::pair<Count, WordIdx>, PairHash> newEnteries;
+    PairToWords pairToWords;
+    for (int i = 0; i < cycles; i++) {
+        if (pairHeap.empty()) {
             std::cerr << "\n\n[INFO]::BYTE_PAIR_ENCODER::CYCLES: Max possible vocab size reached, ";
             std::cerr << "{Cycles: " << cycles << "} is too high for the provided dataset.";
             std::cerr << "\nFinishing gracefully at cycle: " << i << "." << std::endl;
             break;
         }
+        pairToWords = pairHeap.top();
+        pairHeap.pop();
+
+        if (pairVersions[pairToWords.pair] > pairToWords.version) continue;
 
         int newToken = i + 256;
-        doMerge(wordCounts, pairToMerge, newToken);
+        newEnteries.clear();
+        doMerge(wordCounts, pairToWords, newEnteries, newToken);
+        for (auto& [pair, count_and_idx] : newEnteries) {
+            pairHeap.emplace(
+                std::move(pair),
+                count_and_idx.first,
+                std::move(count_and_idx.second),
+                ++pairVersions[pair]
+            );
+        }
 
-        mergeForest.emplace_back(pairToMerge, newToken);
-
-        vocab[newToken] = vocab[pairToMerge.first] + vocab[pairToMerge.second];
+        mergeForest.emplace_back(pairToWords.pair, newToken);
+        vocab[newToken] = vocab[pairToWords.pair.first] + vocab[pairToWords.pair.second];
 
         if (!verbose) continue;
-        std::string w1 = vocab[pairToMerge.first];
-        std::string w2 = vocab[pairToMerge.second];
+        std::string w1 = vocab[pairToWords.pair.first];
+        std::string w2 = vocab[pairToWords.pair.second];
         std::string w3 = w1 + w2;
-        std::clog << fmt::format("[INFO]::NEW_TOKEN_{:<6}: Merged Pair {{{:^6}, {:^6}}} : {{{:^15}, {:^15}}} -> {:<40}", newToken, pairToMerge.first, pairToMerge.second, w1, w2, w3) << std::endl;
+        std::clog << fmt::format("[INFO]::NEW_TOKEN_{:<6}: Merged Pair {{{:^6}, {:^6}}} : {{{:^15}, {:^15}}} -> {:<40}", newToken, pairToWords.pair.first, pairToWords.pair.second, w1, w2, w3) << std::endl;
     }
 }
 
 std::vector<Scribe::Token> Scribe::BytePairEncoder::encode(const std::string& data) {
-    std::vector<Token> codepoints = getCodePoints(data);
-    WordCounts encodedData = { std::pair<std::vector<Token>, Count>(codepoints, 1) };
+    TokenSequence codepoints = getCodePoints(data);
+    int len = codepoints.size();
+    int read_idx, write_idx;
 
     for (const auto& [pair, token] : mergeForest) {
-        doMerge(encodedData, pair, token);
-    }
+        read_idx = 0;
+        write_idx = 0;
 
-    return encodedData[0].first;
+        while (read_idx < len) {
+            if (read_idx + 1 < len && codepoints[read_idx] == pair.first && codepoints[read_idx + 1] == pair.second) {
+                codepoints[read_idx] = token;
+                codepoints[write_idx++] = std::move(codepoints[read_idx]);
+
+                read_idx += 2;
+            } else {
+                if (write_idx != read_idx) {
+                        codepoints[write_idx] = std::move(codepoints[read_idx]);
+                }
+                write_idx++;
+                read_idx++;
+            }
+        }
+        len = write_idx;
+    }
+    codepoints.resize(write_idx);
+
+    return codepoints;
 }
 
-std::string Scribe::BytePairEncoder::decode(const std::vector<Token>& tokens) {
+std::string Scribe::BytePairEncoder::decode(const TokenSequence& tokens) {
     std::string decodedData;
 
     for (const Token token : tokens) {

@@ -14,18 +14,27 @@ namespace Scribe {
         std::unordered_map<uint8_t, Token> utf8Lookup;
         std::vector<std::pair<Pair, Token>> mergeForest;
 
-        std::vector<Token> getCodePoints(const std::string& str);
-        Pair getMostFrequentPair(const WordCounts& wordCounts);
-        Pair getBestRankedPair(const WordCounts& wordCounts);
-        void doMerge(WordCounts& wordCounts, const Pair& pairToMerge, const int newToken);
+        TokenSequence getCodePoints(
+            const std::string& str
+        );
+        PairToWordsHeap initPairFrequencyHeap(
+            const WordCounts& wordCounts,
+            std::unordered_map<Pair, int, PairHash>& pairVersions
+        );
+        void doMerge(
+            WordCounts& wordCounts,
+            const PairToWords& pairToWords,
+            std::unordered_map<Pair, std::pair<Count, WordIdx>, PairHash>& newEntries,
+            const int newToken
+        );
 
     public:
         BytePairEncoder();
         ~BytePairEncoder() = default;
 
-        void train(const std::vector<std::string>& filenames, int cycles, bool normalizedRanking, bool verbose);
+        void train(const std::vector<std::string>& filenames, int cycles, bool verbose);
         std::vector<Token> encode(const std::string& data);
-        std::string decode(const std::vector<Token>& tokens);
+        std::string decode(const TokenSequence& tokens);
 
         int getVocabSize() { return vocab.size(); }
     };
