@@ -8,7 +8,7 @@
 namespace Scribe {
     struct PairHash {
         inline size_t operator()(const std::pair<int, int>& v) const {
-            return v.first * 997 + v.second;
+            return v.first * 49999 + v.second;
         }
     };
 
